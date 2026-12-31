@@ -1,38 +1,41 @@
 import { useState } from 'react';
 import type { Company, Hit, Status } from '../search';
 import { formatDate, formatRupees, lookalikes } from './data';
+import { ArrowIcon, CheckIcon, CopyIcon, HistoryIcon } from './Icons';
 
-const STATUS_STYLE: Record<Status, string> = {
-  Active: 'bg-emerald-50 text-emerald-800 ring-emerald-600/25',
-  Amalgamated: 'bg-indigo-50 text-indigo-800 ring-indigo-600/25',
-  'Strike Off': 'bg-rose-50 text-rose-800 ring-rose-600/25',
-  'Under Liquidation': 'bg-amber-50 text-amber-900 ring-amber-600/30',
+/* Each status has its own shape as well as its own colour. */
+const STATUS: Record<Status, [string, string]> = {
+  Active: ['text-[#1d6b43]', 'rounded-full bg-current'],
+  Amalgamated: ['text-[#5b3f99]', 'rotate-45 bg-current'],
+  'Strike Off': ['text-[#a3312a]', 'rounded-full border-2 border-current'],
+  'Under Liquidation': ['text-amber', 'bg-current'],
 };
 
 export const StatusBadge = ({ status }: { status: Status }) => (
-  <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${STATUS_STYLE[status]}`}>
-    <span className="size-1.5 rounded-full bg-current" aria-hidden />{status}
+  <span className={`inline-flex items-center gap-2 text-sm font-semibold whitespace-nowrap ${STATUS[status][0]}`}>
+    <span className={`size-2 ${STATUS[status][1]}`} aria-hidden />{status}
   </span>
 );
 
 export function CopyCin({ cin }: { cin: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <button type="button" aria-label={`Copy CIN ${cin}`}
-      className="min-h-8 rounded-md px-2 text-xs font-medium text-brand hover:bg-brand-soft"
+    <button type="button" aria-label={`Copy CIN ${cin}`} title={copied ? 'Copied' : 'Copy CIN'}
+      className="relative z-10 grid size-8 shrink-0 place-items-center text-muted transition-colors hover:bg-wash hover:text-cobalt"
       onClick={() => navigator.clipboard?.writeText(cin).then(() => {
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }, () => {})}>
-      {copied ? 'Copied' : 'Copy'}
+      {copied ? <CheckIcon className="size-4 text-cobalt" /> : <CopyIcon className="size-4" />}
+      <span className="sr-only" aria-live="polite">{copied ? 'Copied' : ''}</span>
     </button>
   );
 }
 
-export const Field = ({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) => (
+const Cell = ({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) => (
   <div className={`min-w-0 ${className}`}>
-    <dt className="text-[11px] font-semibold tracking-wider text-muted uppercase">{label}</dt>
-    <dd className="mt-1 text-sm break-words">{children}</dd>
+    <dt className="text-xs text-muted xl:sr-only">{label}</dt>
+    <dd className="text-sm break-words">{children}</dd>
   </div>
 );
 
@@ -43,50 +46,47 @@ interface Props {
   onOpen: (cin: string) => void;
 }
 
-/** One record. Fields sit in the same columns on every card so similar names can be scanned downwards. */
-export function RecordCard({ company: c, hit, highlight, onOpen }: Props) {
+export function RecordRow({ company: c, hit, highlight, onOpen }: Props) {
   const similar = lookalikes(c).length;
   return (
     <article aria-label={`${c.name}, ${c.state}, ${c.cin}`}
-      className={`rise rounded-2xl border bg-white p-5 transition-shadow hover:shadow-lg hover:shadow-ink/5 sm:p-6 ${highlight ? 'border-brand ring-1 ring-brand' : 'border-line'}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h3 className="min-w-0 font-serif text-xl leading-snug font-semibold break-words">
-          <button type="button" onClick={() => onOpen(c.cin)} className="text-left hover:text-brand hover:underline">{c.name}</button>
+      className={`register group relative grid grid-cols-2 gap-x-4 gap-y-3 border-b border-rule px-3 py-5 transition-colors md:grid-cols-4 xl:items-start ${highlight ? 'bg-wash shadow-[inset_3px_0_0_var(--color-cobalt)]' : 'hover:bg-white'}`}>
+      <div className="col-span-2 min-w-0 pr-12 md:col-span-4 xl:col-span-1 xl:pr-0">
+        <h3 className="font-display text-lg leading-tight font-semibold break-words">
+          <button type="button" onClick={() => onOpen(c.cin)} className="text-left decoration-cobalt decoration-2 underline-offset-4 group-hover:text-cobalt-deep hover:underline">{c.name}</button>
         </h3>
-        <StatusBadge status={c.status} />
+        {c.oldName && (
+          <p className={`mt-1.5 flex items-start gap-1.5 text-[13px] ${hit?.matchedOn === 'oldName' ? 'font-semibold text-cobalt-deep' : 'text-muted'}`}>
+            <HistoryIcon className="mt-0.5 size-3.5" />
+            <span>{hit?.matchedOn === 'oldName' ? 'Found by previous name ' : 'Previously '}<span>{c.oldName}</span></span>
+          </p>
+        )}
+        {!!hit?.corrections.length && (
+          <p className="mt-1.5 text-[13px] text-amber">{hit.corrections.map((x) => `Read “${x.typed}” as “${x.readAs}”`).join(', ')}</p>
+        )}
+        {similar > 0 && <p className="mt-1.5 text-[13px] text-muted">{similar} other {similar === 1 ? 'company has' : 'companies have'} a similar name</p>}
       </div>
-
-      {hit?.matchedOn === 'oldName' && (
-        <p className="mt-3 rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">
-          Found by its <strong>previous name</strong>. It is now registered as shown above.
-        </p>
-      )}
-      {!!hit?.corrections.length && (
-        <p className="mt-3 text-sm text-muted">
-          {hit.corrections.map((x) => `Read “${x.typed}” as “${x.readAs}”`).join(' · ')}
-        </p>
-      )}
-
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 md:grid-cols-4">
-        <Field label="CIN" className="col-span-2 md:col-span-4">
-          <span className="flex flex-wrap items-center gap-x-2">
-            <span className="font-mono font-medium break-all">{c.cin}</span><CopyCin cin={c.cin} />
-          </span>
-        </Field>
-        <Field label="State"><span className="font-semibold">{c.state}</span></Field>
-        <Field label="Incorporated"><span className="font-semibold">{formatDate(c.incorporated)}</span></Field>
-        <Field label="Paid-up capital"><span className="tabular-nums">{formatRupees(c.paidUpCapital)}</span></Field>
-        <Field label="Previous name">{c.oldName ?? <span className="text-muted">None recorded</span>}</Field>
+      <dl className="contents">
+        <Cell label="CIN" className="col-span-2 xl:col-span-1">
+          <span className="-mt-1.5 flex items-center gap-1"><span className="font-mono text-[13px] break-all">{c.cin}</span><CopyCin cin={c.cin} /></span>
+        </Cell>
+        <Cell label="State">{c.state}</Cell>
+        <Cell label="Incorporated">{formatDate(c.incorporated)}</Cell>
+        <Cell label="Status"><StatusBadge status={c.status} /></Cell>
+        <Cell label="Paid-up capital" className="xl:text-right">{formatRupees(c.paidUpCapital)}</Cell>
       </dl>
-
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-        <p className="text-xs text-muted">
-          {similar > 0 ? `${similar} other ${similar === 1 ? 'company has' : 'companies have'} a very similar name` : ''}
-        </p>
-        <button type="button" onClick={() => onOpen(c.cin)} className="min-h-8 text-sm font-semibold text-brand hover:underline">
-          View record →
+      <div className="absolute top-4 right-3 xl:static xl:-mt-2 xl:flex xl:justify-end">
+        <button type="button" aria-label={`View record for ${c.name}, ${c.cin}`} onClick={() => onOpen(c.cin)}
+          className="grid size-10 place-items-center border border-rule bg-paper transition group-hover:border-cobalt group-hover:bg-cobalt group-hover:text-white">
+          <ArrowIcon className="size-4" />
         </button>
       </div>
     </article>
   );
 }
+
+export const RegisterHead = () => (
+  <div aria-hidden className="register hidden border-b border-ink px-3 pb-2 text-[13px] font-semibold text-muted">
+    <span>Company</span><span>CIN</span><span>State</span><span>Incorporated</span><span>Status</span><span className="text-right">Paid-up capital</span><span />
+  </div>
+);

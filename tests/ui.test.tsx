@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/app/App';
+import { ErrorBoundary } from '../src/app/States';
 
 beforeEach(() => window.history.replaceState(null, '', '/'));
 afterEach(cleanup);
@@ -90,10 +91,28 @@ describe('interface', () => {
     open('/?company=U16488TG1997PTC100685');
     const twin = within(screen.getByRole('group', { name: /comparison with U98736TG2000PTC157129/i }));
     twin.getByText(/identical registered name/i);
-    twin.getByText(/same state \(Telangana\)/i);
-    twin.getByText(/5 Dec 2000, this record 23 Oct 1997/);
+    const row = (g: typeof twin, name: RegExp) => g.getByRole('row', { name }).textContent;
+    expect(row(twin, /^State, same/)).toBe('State, sameTelanganaTelangana');
+    expect(row(twin, /^Incorporated, differs/)).toContain('5 Dec 200023 Oct 1997');
     const plc = within(screen.getByRole('group', { name: /comparison with U10105KL2018PLC137675/i }));
-    plc.getByText(/Limited, this record Private Limited/);
+    expect(row(plc, /^Legal suffix, differs/)).toContain('LimitedPrivate Limited');
+  });
+  it('breaks a CIN into its parts', () => {
+    open('/?company=U16488TG1997PTC100685');
+    const parts = within(screen.getByRole('region', { name: 'How to read this CIN' }));
+    for (const text of ['16488', 'TG', '1997', 'Private company', '100685']) parts.getByText(text);
+  });
+  it('keeps only the dataset notice in header and footer', () => {
+    open('/');
+    screen.getByText('Demonstration dataset · All company records are fictional.');
+    expect(document.body.textContent).not.toMatch(/assignment|prototype|hiring/i);
+  });
+  it('shows a recovery screen when rendering fails', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const Broken = (): never => { throw new Error('boom'); };
+    render(<ErrorBoundary><Broken /></ErrorBoundary>);
+    screen.getByRole('button', { name: 'Reload page' });
+    log.mockRestore();
   });
   it('does not claim identical names differ by suffix', () => {
     query('manthan logistics karnataka');

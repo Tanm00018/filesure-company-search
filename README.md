@@ -14,7 +14,8 @@ showing the wrong company as the answer is worse than showing none.
 - Reads a state or status typed into the search box ("manthan logistics karnataka")
 - State and status filters that report what they hide
 - Different presentation for matches, ambiguous names, suggestions, partial input and no result
-- Company pages that explain why look-alike companies are similar and how they differ
+- Company pages that break down the CIN and compare look-alike companies field by field
+- Loading and recovery screens if the app fails to download or render
 - Shareable search links, keyboard access and a mobile layout
 
 ## Setup
@@ -97,7 +98,7 @@ npm test
 npm run typecheck
 ```
 
-84 tests, run against the supplied CSV:
+87 tests, run against the supplied CSV:
 
 - `tests/cases.test.ts`: specific queries, including ones that must return nothing
 - `tests/sweep.test.ts`: every record by CIN and name, every old name, and generated one-letter typos
@@ -125,4 +126,3 @@ The Node.js version comes from `engines` in `package.json`.
 - Tuned and tested on this dataset, whose names follow a regular pattern
 - The whole CSV is downloadable by visitors. A real register would need server-side search
 - The CSV reader rejects quoted fields
-

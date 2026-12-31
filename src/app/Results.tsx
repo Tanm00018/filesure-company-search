@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Tier, type Hit, type SearchResult } from '../search';
 import { sharedNameNote, similarNamesNote } from './compare';
 import { lookalikes } from './data';
-import { RecordCard } from './Record';
+import { AlertIcon, CheckIcon, ForkIcon, HistoryIcon, SearchIcon } from './Icons';
+import { RecordRow, RegisterHead } from './Record';
 
 const PAGE = 20;
 
@@ -16,18 +17,26 @@ interface Props {
 }
 
 const TONE = {
-  good: 'border-brand/30 bg-brand-soft',
-  warn: 'border-amber-300 bg-amber-50',
-  info: 'border-sky-200 bg-sky-50',
-  plain: 'border-line bg-white',
-};
+  good: ['bg-cobalt text-white', CheckIcon],
+  warn: ['bg-[#f6e7c4] text-amber', ForkIcon],
+  info: ['bg-wash text-cobalt', SearchIcon],
+  note: ['bg-[#f6e7c4] text-amber', AlertIcon],
+  plain: ['bg-sand text-ink', HistoryIcon],
+} as const;
 
-const Banner = ({ tone, title, children }: { tone: keyof typeof TONE; title: string; children?: React.ReactNode }) => (
-  <div className={`rounded-xl border px-4 py-3 ${TONE[tone]}`}>
-    <h2 className="font-semibold">{title}</h2>
-    {children && <div className="mt-0.5 text-sm text-muted">{children}</div>}
-  </div>
-);
+/** What happened, said before the records: an icon tile, a headline and one line of guidance. */
+function Banner({ tone, title, children, small }: { tone: keyof typeof TONE; title: string; children?: React.ReactNode; small?: boolean }) {
+  const [style, Icon] = TONE[tone];
+  return (
+    <div className="flex items-start gap-4">
+      <span className={`grid shrink-0 place-items-center ${small ? 'size-8' : 'size-11'} ${style}`}><Icon className={small ? 'size-4' : 'size-6'} /></span>
+      <div className="min-w-0">
+        <h2 className={`font-display font-bold tracking-tight ${small ? 'pt-1 text-base' : 'text-2xl sm:text-3xl'}`}>{title}</h2>
+        {children && <div className="mt-1 max-w-2xl text-[15px] text-muted">{children}</div>}
+      </div>
+    </div>
+  );
+}
 
 const plural = (n: number) => `${n} ${n === 1 ? 'company' : 'companies'}`;
 
@@ -43,6 +52,15 @@ function split({ outcome, hits, bestMatch }: SearchResult): [Hit[], Hit[]] {
   return [hits.filter(lead), hits.filter((h) => !lead(h))];
 }
 
+/** Says which fields actually separate the candidates, so the eye knows where to look. */
+function spread(lead: Hit[]): string {
+  const values = (f: (h: Hit) => string) => new Set(lead.map(f));
+  const states = values((h) => h.company.state);
+  const years = [...values((h) => h.company.incorporated.slice(0, 4))].sort();
+  const where = states.size === 1 ? `All are in ${[...states][0]}` : `They are registered in ${states.size} states`;
+  return years.length === 1 ? `${where}, incorporated in ${years[0]}.` : `${where}, incorporated between ${years[0]} and ${years.at(-1)}.`;
+}
+
 function Headline({ result, lead }: { result: SearchResult; lead: Hit[] }) {
   const count = lead.length;
   const { outcome, hits, bestMatch, understood } = result;
@@ -55,7 +73,7 @@ function Headline({ result, lead }: { result: SearchResult; lead: Hit[] }) {
           Check the CIN before relying on this record.
         </Banner>
         {similar > 0 && first?.matchedOn !== 'cin' && (
-          <Banner tone="warn" title={`Similar names exist: ${plural(similar)}`}>
+          <Banner small tone="note" title={`Similar names exist: ${plural(similar)}`}>
             {similarNamesNote(bestMatch)} Open the record to compare them.
           </Banner>
         )}
@@ -66,7 +84,7 @@ function Headline({ result, lead }: { result: SearchResult; lead: Hit[] }) {
     const corrected = first && first.tier > Tier.ExactOldName;
     return (
       <Banner tone="warn" title={corrected ? `Did you mean one of these ${plural(count)}?` : `${plural(count)} could be the one you mean`}>
-        We have not picked one. {sharedNameNote(lead.map((h) => h.company))}Compare state, incorporation date, status and CIN.
+        We have not picked one. {sharedNameNote(lead.map((h) => h.company))}{spread(lead)} Compare the CIN before you choose.
       </Banner>
     );
   }
@@ -89,19 +107,20 @@ function Headline({ result, lead }: { result: SearchResult; lead: Hit[] }) {
 function List({ hits, highlight, onOpen }: { hits: Hit[]; highlight?: boolean; onOpen: (cin: string) => void }) {
   const [shown, setShown] = useState(PAGE);
   return (
-    <>
-      <ul className="space-y-3">
+    <div>
+      <RegisterHead />
+      <ul className="settle max-xl:border-t max-xl:border-ink">
         {hits.slice(0, shown).map((h) => (
-          <li key={h.company.cin}><RecordCard company={h.company} hit={h} highlight={highlight} onOpen={onOpen} /></li>
+          <li key={h.company.cin}><RecordRow company={h.company} hit={h} highlight={highlight} onOpen={onOpen} /></li>
         ))}
       </ul>
       {hits.length > shown && (
         <button type="button" onClick={() => setShown((n) => n + PAGE)}
-          className="w-full rounded-xl border border-line bg-white py-3 text-sm font-semibold hover:border-brand">
+          className="mt-5 w-full border border-ink py-3 text-sm font-semibold transition-colors hover:bg-ink hover:text-paper">
           Show more ({hits.length - shown} remaining)
         </button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -113,40 +132,45 @@ export function Results({ listKey, result, filtered, onOpen, onClearFilters }: P
   const general = notices.some((n) => n.kind === 'query-too-general');
 
   return (
-    <div className="space-y-3">
-      <p role="status" className="text-sm text-muted">
+    <div className="space-y-7">
+      <p role="status" className="border-t border-rule pt-4 text-sm text-muted">
         {hits.length === 0 ? 'No results' : `${plural(hits.length)} shown${filtered ? ' with filters applied' : ''}`}
-        {(understood.state || understood.status) && ` · Read from your search: ${[understood.state, understood.status].filter(Boolean).join(', ')}`}
+        {(understood.state || understood.status) && `. Read from your search: ${[understood.state, understood.status].filter(Boolean).join(', ')}`}
       </p>
 
       {hidden && (
-        <Banner tone="warn" title={`${hidden.count} matching ${hidden.count === 1 ? 'company is' : 'companies are'} hidden by your filters`}>
-          <button type="button" onClick={onClearFilters} className="min-h-8 font-semibold text-brand underline">Clear filters to see everything</button>
+        <Banner small tone="note" title={`${hidden.count} matching ${hidden.count === 1 ? 'company is' : 'companies are'} hidden by your filters`}>
+          <button type="button" onClick={onClearFilters} className="min-h-8 font-semibold text-cobalt underline underline-offset-4">Clear filters to see everything</button>
         </Banner>
       )}
       {fallback && (
-        <Banner tone="warn" title={`No company by that name is ${[fallback.state && `in ${fallback.state}`, fallback.status && `marked ${fallback.status}`].filter(Boolean).join(' and ')}`}>
+        <Banner small tone="note" title={`No company by that name is ${[fallback.state && `in ${fallback.state}`, fallback.status && `marked ${fallback.status}`].filter(Boolean).join(' and ')}`}>
           Showing companies with a matching name that do not meet that condition.
         </Banner>
       )}
 
       {outcome === 'none' ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-6 py-12 text-center">
-          <h2 className="font-serif text-2xl font-semibold">{general ? 'Tell us a little more' : 'No company found'}</h2>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-            {general
-              ? 'Enter at least three letters of the distinctive part of a name, in English letters, or a CIN. Words like “India” or “Limited” alone are too broad.'
-              : 'We do not show loose look-alikes. Check the spelling, try fewer words or a previous name, or enter the CIN. Cities and years are not searched.'}
-          </p>
-          {filtered && <button type="button" onClick={onClearFilters} className="mt-4 min-h-10 rounded-lg bg-ink px-4 text-sm font-semibold text-white">Clear filters</button>}
+        <div className="settle grid gap-8 border-y border-ink py-12 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:py-16">
+          <div>
+            <h2 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">{general ? 'Tell us a little more' : 'No company found'}</h2>
+            <p className="mt-4 max-w-lg text-muted">
+              {general
+                ? 'Enter at least three letters of the distinctive part of a name, in English letters, or a CIN. Words like “India” or “Limited” alone are too broad.'
+                : 'We do not show loose look-alikes, because a wrong company is worse than none.'}
+            </p>
+            {filtered && <button type="button" onClick={onClearFilters} className="mt-6 min-h-11 bg-ink px-5 text-sm font-semibold text-paper hover:bg-cobalt">Clear filters</button>}
+          </div>
+          <ul className="divide-y divide-rule border-y border-rule text-[15px]">
+            {['Check the spelling of the brand word', 'Use fewer words', 'Try a previous name', 'Enter the CIN', 'Leave out cities and years'].map((tip) => <li key={tip} className="py-2.5">{tip}</li>)}
+          </ul>
         </div>
       ) : (
         <>
           <Headline result={result} lead={lead} />
           <List key={`lead ${listKey}`} hits={lead} highlight={outcome === 'match'} onOpen={onOpen} />
           {rest.length > 0 && (
-            <section className="space-y-3 pt-5">
-              <h2 className="text-sm font-semibold text-muted">Other related names ({rest.length}), weaker matches</h2>
+            <section className="space-y-4 pt-8">
+              <h2 className="font-display text-xl font-bold">Other related names ({rest.length}), weaker matches</h2>
               <List key={`rest ${listKey}`} hits={rest} onOpen={onOpen} />
             </section>
           )}

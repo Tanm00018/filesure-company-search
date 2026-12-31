@@ -1,21 +1,35 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Source Serif 4 Variable', Georgia, serif;
+  --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
-  --color-ink: #0f2a3d;
-  --color-muted: #566675;
-  --color-paper: #f7f6f2;
-  --color-line: #e3e1da;
-  --color-brand: #0f766e;
-  --color-brand-soft: #e6f4f1;
+  --color-ink: #1c1d20;
+  --color-muted: #5b5d66;
+  --color-paper: #fbfaf7;
+  --color-sand: #f3f1ea;
+  --color-rule: #dedacf;
+  --color-cobalt: #1f45d6;
+  --color-cobalt-deep: #17339f;
+  --color-wash: #edf0fd;
+  --color-amber: #8a5300;
 }
 
-body { @apply bg-paper font-sans text-ink antialiased; }
-:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+body { @apply bg-paper font-sans text-ink antialiased; font-variant-numeric: tabular-nums; }
+h1, h2 { text-wrap: balance; }
+::selection { background: var(--color-cobalt); color: #fff; }
+:focus-visible { outline: 2px solid var(--color-cobalt); outline-offset: 3px; }
+/* The page title is focused only to announce navigation; it is not a control. */
+h1[tabindex='-1']:focus-visible { outline: none; }
 input[type='search']::-webkit-search-cancel-button { display: none; }
 
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.rise { animation: rise .25s ease-out both; }
-@media (prefers-reduced-motion: reduce) { .rise { animation: none; } * { transition: none !important; } }
+/* The register: one column template shared by the header row and every record. */
+@media (min-width: 80rem) {
+  .register { display: grid; grid-template-columns: minmax(0, 1fr) 15.5rem 8rem 7rem 10.5rem 7.5rem 2.5rem; column-gap: 1.25rem; }
+}
+
+@keyframes settle { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.settle { animation: settle .2s ease-out both; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.sweep { animation: sweep 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .settle, .sweep { animation: none; } * { transition: none !important; } }
